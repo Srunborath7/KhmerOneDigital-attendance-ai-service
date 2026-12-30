@@ -1,0 +1,44 @@
+# Production-safe base config. Dev conveniences (published port, bind
+# mount, --reload) live in docker-compose.override.yml, which `docker
+# compose up` merges automatically.
+
+services:
+  api:
+    build: .
+    container_name: khmeronedigital-attendance-ai-service
+    restart: unless-stopped
+    networks:
+      - khmeronedigital-net
+    env_file:
+      - .env
+    volumes:
+      - ai_storage:/app/storage
+    command: >
+      sh -c "uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 4G
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  ai_storage:
+
+networks:
+  khmeronedigital-net:
+    external: true
